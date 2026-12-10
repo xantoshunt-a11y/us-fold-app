@@ -1,0 +1,19 @@
+{
+  "name": "УЗД-Консультант (Z Fold)",
+  "short_name": "УЗД-Консульт",
+  "description": "Автономный клинический консультант врача УЗД с локальной базой лекций",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

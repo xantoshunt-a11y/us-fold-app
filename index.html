@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1419">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<title>УЗД-Консультант · Z Fold</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #182028;
+    --panel-2: #1f2933;
+    --border: #2c3846;
+    --text: #eef2f6;
+    --muted: #9aa7b4;
+    --accent: #3b82f6;
+    --accent-2: #2563eb;
+    --green: #10b981;
+    --red: #ef4444;
+    --ans-font: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  .mobile-tabs {
+    display: none;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px;
+    gap: 8px;
+  }
+  .mobile-tab-btn {
+    flex: 1; padding: 12px 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--muted);
+    border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .mobile-tab-btn.active {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+
+  .fold-container { display: flex; height: 100%; width: 100%; }
+  .pane {
+    width: 50%; height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .pane-left {
+    border-right: 2px solid var(--border);
+    padding-right: 6px;
+    background: var(--bg);
+  }
+  .pane-right {
+    padding-left: 6px;
+    background: var(--panel);
+  }
+
+  .pane-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0; gap: 8px;
+  }
+  .pane-title {
+    font-size: 16px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .icon-btn {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .icon-btn:active { background: var(--accent); border-color: var(--accent); }
+
+  .db-badge {
+    font-size: 12px; padding: 4px 8px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .db-badge.ready { border-color: var(--green); color: #6ee7b7; }
+
+  .answer-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 18px 18px 28px 18px;
+    font-size: var(--ans-font); line-height: 1.58;
+  }
+  .placeholder-box {
+    background: var(--panel); border: 1px dashed var(--border);
+    border-radius: 14px; padding: 20px; color: var(--muted);
+    font-size: 16px; line-height: 1.5;
+  }
+  .answer-content h1, .answer-content h2, .answer-content h3 {
+    color: #93c5fd; margin-top: 1.1em; margin-bottom: 0.45em; line-height: 1.3;
+  }
+  .answer-content h1 { font-size: 1.3em; }
+  .answer-content h2 { font-size: 1.15em; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .answer-content h3 { font-size: 1.05em; }
+  .answer-content p { margin: 0.55em 0; }
+  .answer-content ul, .answer-content ol { padding-left: 1.4em; margin: 0.5em 0; }
+  .answer-content li { margin-bottom: 0.35em; }
+  .answer-content strong { color: #ffffff; }
+  .answer-content blockquote {
+    margin: 0.8em 0; padding: 10px 14px;
+    background: rgba(59, 130, 246, 0.12);
+    border-left: 4px solid var(--accent); border-radius: 6px;
+  }
+  .answer-content table {
+    width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.92em;
+  }
+  .answer-content th, .answer-content td {
+    border: 1px solid var(--border); padding: 8px 10px; text-align: left;
+  }
+  .answer-content th { background: var(--panel-2); color: #93c5fd; }
+
+  .sources-box {
+    margin-top: 18px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 14px; color: var(--muted);
+  }
+  .sources-box strong { color: var(--text); display: block; margin-bottom: 6px; }
+  .source-tag {
+    display: inline-block; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 8px; margin: 3px 4px 3px 0; color: #cbd5e1;
+  }
+
+  .right-scroll {
+    flex: 1; overflow-y: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .section-label {
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
+  }
+  select.ctrl-select {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); font-size: 15px;
+  }
+
+  .quick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .quick-btn {
+    padding: 11px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; line-height: 1.25;
+  }
+  .quick-btn:active {
+    background: rgba(59, 130, 246, 0.25); border-color: var(--accent); color: #fff;
+  }
+
+  .input-area-wrap { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 130px; }
+  textarea#questionInput {
+    width: 100%; flex: 1; min-height: 120px; resize: none;
+    padding: 14px; border-radius: 12px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    font-size: 17px; line-height: 1.45; font-family: inherit;
+  }
+  textarea#questionInput:focus { outline: none; border-color: var(--accent); }
+
+  .action-bar {
+    display: flex; gap: 10px; padding: 12px 14px;
+    background: var(--panel); border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .btn-voice {
+    padding: 14px 16px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .btn-voice.recording {
+    background: var(--red); border-color: var(--red); color: #fff;
+    animation: pulse 1.2s infinite;
+  }
+  .btn-send {
+    flex: 1; padding: 14px 18px; border-radius: 12px;
+    border: none; background: var(--accent); color: #fff;
+    font-size: 17px; font-weight: 700; cursor: pointer;
+  }
+  .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-send:active:not(:disabled) { background: var(--accent-2); }
+
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.78); align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; width: 100%; max-width: 520px; max-height: 90vh;
+    overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .modal-card h3 { margin: 0; font-size: 18px; }
+  .modal-input {
+    width: 100%; padding: 12px; border-radius: 10px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); font-size: 15px;
+  }
+  .file-upload-btn {
+    display: block; width: 100%; padding: 12px; text-align: center;
+    background: var(--panel-2); border: 1px dashed var(--accent);
+    border-radius: 10px; color: #93c5fd; font-weight: 600; cursor: pointer;
+  }
+  .history-item {
+    padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 10px; cursor: pointer;
+  }
+  .history-item small { color: var(--muted); display: block; margin-bottom: 4px; }
+
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 3px solid rgba(255,255,255,0.25); border-top-color: #fff;
+    border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Сложенный узкий экран Z Fold (< 700px) */
+  @media (max-width: 700px) {
+    body { display: flex; flex-direction: column; }
+    .mobile-tabs { display: flex; flex-shrink: 0; }
+    .fold-container { flex: 1; height: auto; min-height: 0; }
+    .pane { width: 100%; border-right: none; padding: 0; display: none; }
+    .pane.mobile-active { display: flex; }
+    .quick-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mobile-tabs">
+  <button class="mobile-tab-btn active" id="tabBtnInput" onclick="switchMobileTab('input')">📝 Ввод вопроса</button>
+  <button class="mobile-tab-btn" id="tabBtnAnswer" onclick="switchMobileTab('answer')">📋 Ответ</button>
+</div>
+
+<div class="fold-container">
+  <!-- ЛЕВАЯ ПАНЕЛЬ: ОТВЕТ -->
+  <section class="pane pane-left" id="paneAnswer">
+    <div class="pane-header">
+      <div class="pane-title">🩺 Клинический ответ</div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="changeFont(-2)">А-</button>
+        <button class="icon-btn" onclick="changeFont(2)">А+</button>
+        <button class="icon-btn" onclick="copyAnswer()">📋</button>
+        <button class="icon-btn" onclick="openHistory()">🕒</button>
+      </div>
+    </div>
+    <div class="answer-scroll" id="answerScroll">
+      <div class="placeholder-box" id="answerContent">
+        <b>УЗД-Консультант (PWA) готов к работе.</b><br><br>
+        1. Нажмите <b>⚙️ Настройки</b> справа вверху.<br>
+        2. Загрузите файл <code>knowledge_base.json</code> с памяти телефона (он сохранится локально в браузере в IndexedDB).<br>
+        3. Вставьте ваш API-ключ Google Gemini (сохраняется только на этом устройстве).<br><br>
+        После этого просто введите или надиктуйте вопрос справа — ответ появится здесь крупным текстом!
+      </div>
+    </div>
+  </section>
+
+  <!-- ПРАВАЯ ПАНЕЛЬ: ВВОД -->
+  <section class="pane pane-right mobile-active" id="paneInput">
+    <div class="pane-header">
+      <div class="pane-title">✏️ Ввод <span class="db-badge" id="dbBadge">База: 0</span></div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="openSettings()">⚙️ Настройки</button>
+      </div>
+    </div>
+
+    <div class="right-scroll">
+      <div>
+        <div class="section-label">Область поиска в базе знаний</div>
+        <select class="ctrl-select" id="categoryFilter">
+          <option value="all">📚 Вся медицинская база УЗД</option>
+          <option value="cardio">🫀 ЭхоКГ плода и Курс Бакулева</option>
+          <option value="nsg">🧠 Нейросонография (НСГ)</option>
+          <option value="breast">🩺 Молочные железы</option>
+          <option value="thyroid">🦋 Щитовидная железа и лимфоузлы</option>
+          <option value="peds">👶 Развитие ребёнка и фетометрия</option>
+          <option value="gemini_us">🔬 Клинические разборы УЗИ</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="section-label">Быстрые разделы УЗД</div>
+        <div class="quick-grid">
+          <button class="quick-btn" onclick="pickQuick('cardio', '4-камерный срез и срез через 3 сосуда: ')">🫀 4-кам. срез / 3 сосуда</button>
+          <button class="quick-btn" onclick="pickQuick('cardio', 'Асимметрия камер сердца плода (ПЖ/ЛЖ): ')">⚖️ Асимметрия ПЖ / ЛЖ</button>
+          <button class="quick-btn" onclick="pickQuick('cardio', 'ДМЖП / ДМПП / АВК: критерии и тактика — ')">🧩 ДМЖП / ДМПП / АВК</button>
+          <button class="quick-btn" onclick="pickQuick('cardio', 'Конотрункальные пороки (ТМС, Тетрада Фалло): ')">🔀 ТМС / Тетрада Фалло</button>
+          <button class="quick-btn" onclick="pickQuick('cardio', 'Коарктация аорты / СГЛОС: диагностика — ')">📉 Коарктация / СГЛОС</button>
+          <button class="quick-btn" onclick="pickQuick('cardio', 'Клапаны, стеноз, атрезия, аномалия Эбштейна: ')">🚪 Клапаны / Эбштейн</button>
+          <button class="quick-btn" onclick="pickQuick('nsg', 'Нейросонография (НСГ): нормы и патология — ')">🧠 Нейросонография</button>
+          <button class="quick-btn" onclick="pickQuick('breast', 'Молочные железы (BI-RADS): критерии — ')">🩺 Молочные железы</button>
+          <button class="quick-btn" onclick="pickQuick('thyroid', 'Щитовидная железа и лимфоузлы (TI-RADS): ')">🦋 ЩЖ и лимфоузлы</button>
+          <button class="quick-btn" onclick="pickQuick('all', 'Нормы фетометрии / допплерометрии на сроке ')">📊 Фетометрия / Допплер</button>
+        </div>
+      </div>
+
+      <div class="input-area-wrap">
+        <div class="section-label">Клинический вопрос или параметры УЗИ</div>
+        <textarea id="questionInput" placeholder="Например: У плода ПЖ меньше ЛЖ при интактной МЖП, что исключать?"></textarea>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-voice" id="btnVoice" onclick="toggleVoice()">🎙️ Голос</button>
+      <button class="btn-send" id="btnSend" onclick="askConsultant()">🚀 Спросить</button>
+    </div>
+  </section>
+</div>
+
+<!-- НАСТРОЙКИ (API + INDEXEDDB) -->
+<div class="modal-backdrop" id="modalSettings">
+  <div class="modal-card">
+    <h3>⚙️ Настройки (хранятся только на телефоне)</h3>
+
+    <div>
+      <div class="section-label">1. Локальная база лекций (IndexedDB)</div>
+      <div id="dbStatusText" style="font-size:14px; color:var(--muted); margin-bottom:8px;">Загрузка статуса...</div>
+      <label class="file-upload-btn">
+        📂 Выбрать / обновить knowledge_base.json
+        <input type="file" id="dbFileInput" accept=".json" style="display:none" onchange="handleDbUpload(event)">
+      </label>
+    </div>
+
+    <div>
+      <div class="section-label">2. API-ключ Google Gemini (localStorage)</div>
+      <input type="password" class="modal-input" id="inputApiKey" placeholder="AQ.... или AIza....">
+    </div>
+
+    <div>
+      <div class="section-label">3. Модель Gemini</div>
+      <select class="ctrl-select" id="selectModel">
+        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Лучшее качество)</option>
+        <option value="gemini-3.6-flash">Gemini 3.6 Flash (Быстрая)</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Максимально лёгкая)</option>
+        <option value="gemini-flash-lite-latest">Gemini Flash-Lite Latest</option>
+      </select>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="icon-btn" onclick="closeModal('modalSettings')">Отмена</button>
+      <button class="btn-send" style="flex:0 0 auto; padding:10px 18px;" onclick="saveSettings()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ИСТОРИЯ -->
+<div class="modal-backdrop" id="modalHistory">
+  <div class="modal-card">
+    <h3>🕒 История вопросов</h3>
+    <div id="historyList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="icon-btn" onclick="closeModal('modalHistory')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB_NAME = "USKnowledgeDB";
+const STORE_NAME = "knowledge";
+const KEY_API = "us_fold_gemini_key";
+const KEY_MODEL = "us_fold_gemini_model";
+const KEY_FONT = "us_fold_font_px";
+const KEY_HIST = "us_fold_history";
+
+let KNOWLEDGE_INDEX = [];
+let KNOWLEDGE_META = null;
+let lastAnswerRaw = "";
+let recognition = null;
+let isRecording = false;
+
+// Регистрация Service Worker для работы PWA
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+// Работа с IndexedDB
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveKnowledgeToIDB(payload) {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(payload, "current_base");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function loadKnowledgeFromIDB() {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const req = tx.objectStore(STORE_NAME).get("current_base");
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function updateDbBadge() {
+  const badge = document.getElementById("dbBadge");
+  const statusEl = document.getElementById("dbStatusText");
+  if (KNOWLEDGE_INDEX.length > 0) {
+    const files = KNOWLEDGE_META?.files || "?";
+    const updated = KNOWLEDGE_META?.updated || "";
+    badge.textContent = `База: ${files} ф.`;
+    badge.classList.add("ready");
+    statusEl.textContent = `Загружено: ${files} файлов (${KNOWLEDGE_INDEX.length} фрагментов). Обновлено: ${updated}`;
+  } else {
+    badge.textContent = "База не загружена";
+    badge.classList.remove("ready");
+    statusEl.textContent = "База ещё не загружена. Выберите файл knowledge_base.json с памяти телефона.";
+  }
+}
+
+async function handleDbUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const statusEl = document.getElementById("dbStatusText");
+  statusEl.textContent = "Чтение и сохранение базы в IndexedDB...";
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const records = Array.isArray(parsed) ? parsed : (parsed.records || []);
+    if (records.length === 0) throw new Error("Файл не содержит фрагментов знаний");
+    const payload = {
+      files: parsed.files || new Set(records.map(r => r.f)).size,
+      updated: parsed.updated || new Date().toLocaleString("ru-RU"),
+      records
+    };
+    await saveKnowledgeToIDB(payload);
+    KNOWLEDGE_INDEX = payload.records;
+    KNOWLEDGE_META = { files: payload.files, updated: payload.updated };
+    updateDbBadge();
+    alert(`База успешно сохранена на устройстве: ${payload.files} файлов (${KNOWLEDGE_INDEX.length} фрагментов)!`);
+  } catch (err) {
+    alert("Ошибка загрузки файла: " + err.message);
+    updateDbBadge();
+  }
+}
+
+(async function init() {
+  const savedFont = localStorage.getItem(KEY_FONT);
+  if (savedFont) document.documentElement.style.setProperty("--ans-font", savedFont + "px");
+  const savedModel = localStorage.getItem(KEY_MODEL);
+  if (savedModel) document.getElementById("selectModel").value = savedModel;
+
+  try {
+    const stored = await loadKnowledgeFromIDB();
+    if (stored && Array.isArray(stored.records)) {
+      KNOWLEDGE_INDEX = stored.records;
+      KNOWLEDGE_META = { files: stored.files, updated: stored.updated };
+    }
+  } catch (e) {
+    console.error("IDB load error:", e);
+  }
+  updateDbBadge();
+})();
+
+function switchMobileTab(tab) {
+  const pInput = document.getElementById("paneInput");
+  const pAns = document.getElementById("paneAnswer");
+  const bInput = document.getElementById("tabBtnInput");
+  const bAns = document.getElementById("tabBtnAnswer");
+  if (tab === "answer") {
+    pInput.classList.remove("mobile-active");
+    pAns.classList.add("mobile-active");
+    bInput.classList.remove("active");
+    bAns.classList.add("active");
+  } else {
+    pAns.classList.remove("mobile-active");
+    pInput.classList.add("mobile-active");
+    bAns.classList.remove("active");
+    bInput.classList.add("active");
+  }
+}
+
+function changeFont(delta) {
+  const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--ans-font")) || 18;
+  const next = Math.min(28, Math.max(14, cur + delta));
+  document.documentElement.style.setProperty("--ans-font", next + "px");
+  localStorage.setItem(KEY_FONT, String(next));
+}
+
+function pickQuick(cat, prefix) {
+  document.getElementById("categoryFilter").value = cat;
+  const inp = document.getElementById("questionInput");
+  if (!inp.value.trim()) {
+    inp.value = prefix;
+  } else if (!inp.value.includes(prefix.trim())) {
+    inp.value = prefix + inp.value;
+  }
+  inp.focus();
+}
+
+function openSettings() {
+  document.getElementById("inputApiKey").value = localStorage.getItem(KEY_API) || "";
+  document.getElementById("selectModel").value = localStorage.getItem(KEY_MODEL) || "gemini-4-hydrogen";
+  updateDbBadge();
+  document.getElementById("modalSettings").classList.add("open");
+}
+
+function saveSettings() {
+  const k = document.getElementById("inputApiKey").value.trim();
+  const m = document.getElementById("selectModel").value;
+  if (k) localStorage.setItem(KEY_API, k);
+  localStorage.setItem(KEY_MODEL, m);
+  closeModal("modalSettings");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function copyAnswer() {
+  if (!lastAnswerRaw) return;
+  navigator.clipboard.writeText(lastAnswerRaw).then(() => alert("Ответ скопирован"));
+}
+
+function toggleVoice() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert("Используйте кнопку микрофона на клавиатуре Samsung для голосового ввода.");
+    return;
+  }
+  const btn = document.getElementById("btnVoice");
+  if (isRecording && recognition) {
+    recognition.stop();
+    return;
+  }
+  recognition = new SpeechRec();
+  recognition.lang = "ru-RU";
+  recognition.interimResults = false;
+  recognition.onstart = () => { isRecording = true; btn.classList.add("recording"); btn.textContent = "⏹️ Стоп"; };
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    const inp = document.getElementById("questionInput");
+    inp.value = (inp.value ? inp.value + " " : "") + text;
+  };
+  recognition.onerror = () => { isRecording = false; btn.classList.remove("recording"); btn.textContent = "🎙️ Голос"; };
+  recognition.onend = () => { isRecording = false; btn.classList.remove("recording"); btn.textContent = "🎙️ Голос"; };
+  recognition.start();
+}
+
+function tokenize(str) {
+  return str.toLowerCase()
+    .replace(/[^a-zа-яё0-9]+/gi, " ")
+    .split(/\s+/)
+    .filter(w => w.length >= 3)
+    .map(w => w.length > 5 ? w.slice(0, w.length - 2) : w);
+}
+
+function searchChunks(query, category, topK = 8) {
+  const qTokens = tokenize(query);
+  if (qTokens.length === 0) return [];
+  const scored = [];
+  for (const rec of KNOWLEDGE_INDEX) {
+    if (category !== "all" && rec.c !== category) continue;
+    const textLower = (rec.t + " " + rec.x).toLowerCase();
+    let score = 0;
+    for (const tok of qTokens) {
+      if (textLower.includes(tok)) {
+        score += 1;
+        if (rec.t.toLowerCase().includes(tok)) score += 1.5;
+      }
+    }
+    if (score > 0) scored.push({ rec, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topK).map(s => s.rec);
+}
+
+function renderMarkdown(md) {
+  let html = md.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  html = html.replace(/(?:^\|.+\|\n)+/gm, (block) => {
+    const rows = block.trim().split("\n");
+    if (rows.length < 2) return block;
+    let out = "<table>";
+    rows.forEach((row, idx) => {
+      if (idx === 1 && /^\|[\s:-]+\|/.test(row)) return;
+      const cells = row.split("|").slice(1, -1);
+      const tag = idx === 0 ? "th" : "td";
+      out += "<tr>" + cells.map(c => `<${tag}>${c.trim()}</${tag}>`).join("") + "</tr>";
+    });
+    return out + "</table>\n";
+  });
+  html = html
+    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+    .replace(/^> (.+)$/gm, "<blockquote>$1</blockquote>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/^- (.+)$/gm, "<li>$1</li>")
+    .replace(/(<li>.*<\/li>\n?)+/g, (m) => "<ul>" + m + "</ul>")
+    .replace(/\n\n+/g, "</p><p>");
+  return "<div class='answer-content'><p>" + html + "</p></div>";
+}
+
+async function askConsultant() {
+  const apiKey = localStorage.getItem(KEY_API);
+  if (!apiKey) {
+    openSettings();
+    alert("Вставьте свой API-ключ Google Gemini в настройках.");
+    return;
+  }
+  if (KNOWLEDGE_INDEX.length === 0) {
+    openSettings();
+    alert("Сначала выберите файл knowledge_base.json, чтобы загрузить базу лекций в телефон.");
+    return;
+  }
+
+  const question = document.getElementById("questionInput").value.trim();
+  if (!question) return;
+
+  const category = document.getElementById("categoryFilter").value;
+  const model = localStorage.getItem(KEY_MODEL) || "gemini-4-hydrogen";
+  const btn = document.getElementById("btnSend");
+  const ansEl = document.getElementById("answerContent");
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Поиск...';
+  ansEl.innerHTML = '<div class="placeholder-box"><span class="spinner"></span> Анализирую базу лекций...</div>';
+  if (window.innerWidth <= 700) switchMobileTab("answer");
+
+  const topChunks = searchChunks(question, category, 8);
+  let contextText = "";
+  const uniqueSources = new Set();
+  const relatedSlides = new Set();
+
+  topChunks.forEach((ch, idx) => {
+    uniqueSources.add(ch.f);
+    (ch.m || []).forEach(img => relatedSlides.add(img));
+    contextText += `\n--- ИСТОЧНИК ${idx + 1}: ${ch.f} ---\n${ch.x}\n`;
+  });
+
+  const systemPrompt =
+    "Ты — клинический AI-консультант врача ультразвуковой диагностики (УЗД). " +
+    "Отвечай на русском языке чётко, структурно (списки, таблицы дифдиагностики, критерии нормы и патологии). " +
+    "Опирайся на предоставленные фрагменты из базы знаний врача и обязательно указывай названия файлов-источников и таймкоды. " +
+    "Запрещено выдумывать факты или приписывать лектору то, чего нет во фрагментах. Если точного ответа в базе нет, прямо сообщи об этом.";
+
+  const userPrompt = contextText
+    ? `НАЙДЕННЫЕ ФРАГМЕНТЫ ИЗ БАЗЫ ЗНАНИЙ:\n${contextText}\n\nВОПРОС ВРАЧА:\n${question}`
+    : `По точным ключевым словам фрагменты не найдены. Вопрос врача:\n${question}`;
+
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.2 }
+        })
+      }
+    );
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || ("HTTP " + resp.status));
+
+    const answerText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Пустой ответ от модели.";
+    lastAnswerRaw = answerText;
+    let outHtml = renderMarkdown(answerText);
+
+    if (uniqueSources.size > 0) {
+      outHtml += '<div class="sources-box"><strong>📚 Источники из вашей базы знаний:</strong>';
+      uniqueSources.forEach(s => { outHtml += `<span class="source-tag">${s}</span>`; });
+      outHtml += "</div>";
+    }
+    if (relatedSlides.size > 0) {
+      outHtml += '<div class="sources-box"><strong>📸 Названия связанных слайдов (в папке Вложения в Obsidian):</strong>';
+      Array.from(relatedSlides).slice(0, 6).forEach(s => { outHtml += `<span class="source-tag">${s.split("/").pop()}</span>`; });
+      outHtml += "</div>";
+    }
+
+    ansEl.innerHTML = outHtml;
+    document.getElementById("answerScroll").scrollTop = 0;
+    saveHistory(question, answerText);
+  } catch (err) {
+    ansEl.innerHTML = `<div class="placeholder-box" style="border-color:var(--red); color:#fca5a5;"><b>Ошибка:</b> ${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🚀 Спросить";
+  }
+}
+
+function saveHistory(q, a) {
+  let hist = [];
+  try { hist = JSON.parse(localStorage.getItem(KEY_HIST) || "[]"); } catch {}
+  hist.unshift({ q, a, ts: new Date().toLocaleString("ru-RU") });
+  localStorage.setItem(KEY_HIST, JSON.stringify(hist.slice(0, 20)));
+}
+
+function openHistory() {
+  const list = document.getElementById("historyList");
+  let hist = [];
+  try { hist = JSON.parse(localStorage.getItem(KEY_HIST) || "[]"); } catch {}
+  if (hist.length === 0) {
+    list.innerHTML = "<div style='color:var(--muted)'>История пока пуста.</div>";
+  } else {
+    list.innerHTML = "";
+    hist.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `<small>${item.ts}</small><b>${item.q.slice(0, 120)}</b>`;
+      div.onclick = () => {
+        document.getElementById("questionInput").value = item.q;
+        lastAnswerRaw = item.a;
+        document.getElementById("answerContent").innerHTML = renderMarkdown(item.a);
+        closeModal("modalHistory");
+        if (window.innerWidth <= 700) switchMobileTab("answer");
+      };
+      list.appendChild(div);
+    });
+  }
+  document.getElementById("modalHistory").classList.add("open");
+}
+
+document.getElementById("questionInput").addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); askConsultant(); }
+});
+</script>
+</body>
+</html>
