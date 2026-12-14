@@ -281,6 +281,7 @@
           <option value="thyroid">🦋 Щитовидная железа и лимфоузлы</option>
           <option value="peds">👶 Развитие ребёнка и фетометрия</option>
           <option value="gemini_us">🔬 Клинические разборы УЗИ</option>
+          <option value="pdf">📖 Учебные пособия (PDF)</option>
         </select>
       </div>
 
@@ -572,7 +573,11 @@ function searchChunks(query, category, topK = 8) {
   if (qTokens.length === 0) return [];
   const scored = [];
   for (const rec of KNOWLEDGE_INDEX) {
-    if (category !== "all" && rec.c !== category) continue;
+    if (category === "pdf") {
+      if (!rec.f.toLowerCase().endsWith(".pdf")) continue;
+    } else if (category !== "all" && rec.c !== category && !rec.f.toLowerCase().endsWith(".pdf")) {
+      continue;
+    }
     const textLower = (rec.t + " " + rec.x).toLowerCase();
     let score = 0;
     for (const tok of qTokens) {
