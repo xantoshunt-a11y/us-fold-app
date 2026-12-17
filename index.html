@@ -309,6 +309,7 @@
 
     <div class="action-bar">
       <button class="btn-voice" id="btnVoice" onclick="toggleVoice()">🎙️ Голос</button>
+      <button class="btn-voice" id="btnOffline" onclick="askOffline()" title="Мгновенный поиск по книгам без интернета">🔍 Офлайн</button>
       <button class="btn-send" id="btnSend" onclick="askConsultant()">🚀 Спросить</button>
     </div>
   </section>
@@ -448,6 +449,7 @@ async function handleDbUpload(event) {
     };
     await saveKnowledgeToIDB(payload);
     KNOWLEDGE_INDEX = payload.records;
+    prepareIndex();
     KNOWLEDGE_META = { files: payload.files, updated: payload.updated };
     updateDbBadge();
     alert(`База успешно сохранена на устройстве: ${payload.files} файлов (${KNOWLEDGE_INDEX.length} фрагментов)!`);
@@ -467,6 +469,7 @@ async function handleDbUpload(event) {
     const stored = await loadKnowledgeFromIDB();
     if (stored && Array.isArray(stored.records)) {
       KNOWLEDGE_INDEX = stored.records;
+      prepareIndex();
       KNOWLEDGE_META = { files: stored.files, updated: stored.updated };
     }
   } catch (e) {
@@ -568,28 +571,87 @@ function tokenize(str) {
     .map(w => w.length > 5 ? w.slice(0, w.length - 2) : w);
 }
 
+function prepareIndex() {
+  for (let i = 0; i < KNOWLEDGE_INDEX.length; i++) {
+    const r = KNOWLEDGE_INDEX[i];
+    r._t = (r.t || "").toLowerCase();
+    r._s = r._t + " " + (r.x || "").toLowerCase();
+    r._pdf = (r.f || "").toLowerCase().endsWith(".pdf");
+  }
+}
+
 function searchChunks(query, category, topK = 8) {
   const qTokens = tokenize(query);
   if (qTokens.length === 0) return [];
   const scored = [];
-  for (const rec of KNOWLEDGE_INDEX) {
+  for (let i = 0; i < KNOWLEDGE_INDEX.length; i++) {
+    const rec = KNOWLEDGE_INDEX[i];
     if (category === "pdf") {
-      if (!rec.f.toLowerCase().endsWith(".pdf")) continue;
-    } else if (category !== "all" && rec.c !== category && !rec.f.toLowerCase().endsWith(".pdf")) {
+      if (!rec._pdf) continue;
+    } else if (category !== "all" && rec.c !== category && !rec._pdf) {
       continue;
     }
-    const textLower = (rec.t + " " + rec.x).toLowerCase();
+    const textLower = rec._s || (rec.t + " " + rec.x).toLowerCase();
+    const titleLower = rec._t || rec.t.toLowerCase();
     let score = 0;
-    for (const tok of qTokens) {
-      if (textLower.includes(tok)) {
+    for (let j = 0; j < qTokens.length; j++) {
+      const tok = qTokens[j];
+      if (textLower.indexOf(tok) !== -1) {
         score += 1;
-        if (rec.t.toLowerCase().includes(tok)) score += 1.5;
+        if (titleLower.indexOf(tok) !== -1) score += 1.5;
       }
     }
     if (score > 0) scored.push({ rec, score });
   }
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, topK).map(s => s.rec);
+}
+
+function renderOfflineResults(question, chunks, noticeText) {
+  const ansEl = document.getElementById("answerContent");
+  if (!chunks || chunks.length === 0) {
+    ansEl.innerHTML = `<div class="placeholder-box">${noticeText ? "<b>" + noticeText + "</b><br><br>" : ""}По запросу «${question}» точных совпадений в локальной базе не найдено. Попробуйте другие ключевые слова или выберите «Вся медицинская база УЗД».</div>`;
+    return;
+  }
+  const qTokens = tokenize(question);
+  let html = "";
+  if (noticeText) {
+    html += `<div class="placeholder-box" style="margin-bottom:14px; border-color:var(--accent);">${noticeText}</div>`;
+  }
+  let rawText = "";
+  chunks.forEach((ch, idx) => {
+    let snippet = (ch.x || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    qTokens.forEach(tok => {
+      if (tok.length >= 3) {
+        const re = new RegExp("(" + tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[а-яёa-z0-9]*)", "gi");
+        snippet = snippet.replace(re, "<mark style='background:rgba(59,130,246,0.35); color:#fff; padding:0 2px; border-radius:3px;'>$1</mark>");
+      }
+    });
+    html += `<div class="sources-box" style="margin-top:10px;">
+      <strong>${idx + 1}. 📖 ${ch.f}</strong>
+      <div style="color:var(--text); font-size:0.95em; line-height:1.5; white-space:pre-wrap; margin-top:6px;">${snippet}</div>
+    </div>`;
+    rawText += `--- ${ch.f} ---\n${ch.x}\n\n`;
+  });
+  lastAnswerRaw = rawText;
+  ansEl.innerHTML = html;
+  document.getElementById("answerScroll").scrollTop = 0;
+}
+
+function askOffline() {
+  if (KNOWLEDGE_INDEX.length === 0) {
+    openSettings();
+    alert("Сначала выберите файл knowledge_base.json, чтобы загрузить базу книг и лекций.");
+    return;
+  }
+  const question = document.getElementById("questionInput").value.trim();
+  if (!question) return;
+  const category = document.getElementById("categoryFilter").value;
+  const t0 = performance.now();
+  const topChunks = searchChunks(question, category, 8);
+  const ms = Math.round(performance.now() - t0);
+  if (window.innerWidth <= 700) switchMobileTab("answer");
+  renderOfflineResults(question, topChunks, `⚡ Офлайн-поиск по ${KNOWLEDGE_INDEX.length} фрагментам выполнен за ${ms} мс:`);
 }
 
 function renderMarkdown(md) {
@@ -647,6 +709,14 @@ async function askConsultant() {
   if (window.innerWidth <= 700) switchMobileTab("answer");
 
   const topChunks = searchChunks(question, category, 8);
+
+  if (!navigator.onLine) {
+    btn.disabled = false;
+    btn.textContent = "🚀 Спросить";
+    renderOfflineResults(question, topChunks, "📴 Нет подключения к интернету — показаны прямые цитаты из локальной базы книг:");
+    return;
+  }
+
   let contextText = "";
   const uniqueSources = new Set();
   const relatedSlides = new Set();
@@ -702,7 +772,11 @@ async function askConsultant() {
     document.getElementById("answerScroll").scrollTop = 0;
     saveHistory(question, answerText);
   } catch (err) {
-    ansEl.innerHTML = `<div class="placeholder-box" style="border-color:var(--red); color:#fca5a5;"><b>Ошибка:</b> ${err.message}</div>`;
+    if (topChunks && topChunks.length > 0) {
+      renderOfflineResults(question, topChunks, `⚠️ Сбой онлайн-запроса (${err.message}). Показаны найденные фрагменты из локальной базы (Офлайн):`);
+    } else {
+      ansEl.innerHTML = `<div class="placeholder-box" style="border-color:var(--red); color:#fca5a5;"><b>Ошибка:</b> ${err.message}</div>`;
+    }
   } finally {
     btn.disabled = false;
     btn.textContent = "🚀 Спросить";
